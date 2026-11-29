@@ -100,19 +100,17 @@ export default function VoiceCaptureCard({
       <div className="voice-header-centered">
         <h2>Speak or Test a Shop Command</h2>
         <p className="muted">Voice-first billing, udhaar &amp; stock in English, Hinglish, हिंदी, and ಕನ್ನಡ</p>
-        <div className="lang-row">
-          <select
-            className="lang-select"
-            value={language}
-            onChange={(e) => onLanguageChange(e.target.value)}
-            aria-label="Select Language"
-          >
-            {LANGUAGES.map((l) => (
-              <option key={l.code} value={l.code}>
-                {l.label}
-              </option>
-            ))}
-          </select>
+        <div className="lang-pills" role="group" aria-label="Select Language">
+          {LANGUAGES.map((l) => (
+            <button
+              key={l.code}
+              type="button"
+              className={`lang-pill ${language === l.code ? 'lang-pill-active' : ''}`}
+              onClick={() => onLanguageChange(l.code)}
+            >
+              {l.label}
+            </button>
+          ))}
         </div>
       </div>
 

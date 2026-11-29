@@ -168,8 +168,35 @@ body {
   font-size: 1.32rem;
 }
 
-.lang-row {
-  margin-top: 6px;
+.lang-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.lang-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #faf9f6;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.lang-pill:hover {
+  border-color: var(--primary);
+  color: var(--text);
+}
+
+.lang-pill-active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
 }
 
 .last-command-box {
