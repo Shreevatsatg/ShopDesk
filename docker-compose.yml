@@ -1,0 +1,26 @@
+services:
+  shopdesk:
+    build: .
+    container_name: shopdesk-app
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=${PORT:-3000}
+      - DB_PATH=/app/data/shopdesk.db
+      - STT_PROVIDER=${STT_PROVIDER:-auto}
+      - LLM_PROVIDER=${LLM_PROVIDER:-auto}
+      - TTS_PROVIDER=${TTS_PROVIDER:-auto}
+      - SARVAM_API_KEY=${SARVAM_API_KEY:-}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - LLM_BASE_URL=${LLM_BASE_URL:-}
+      - LLM_MODEL=${LLM_MODEL:-}
+      - SARVAM_TTS_SPEAKER=${SARVAM_TTS_SPEAKER:-meera}
+      - OPENAI_TTS_VOICE=${OPENAI_TTS_VOICE:-alloy}
+    volumes:
+      - shopdesk_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  shopdesk_data:
+

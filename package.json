@@ -1,0 +1,21 @@
+{
+  "name": "shopdesk",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ShopDesk — Voice-first khata, inventory, and daily closing prototype for small shops",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "client:install": "npm --prefix client install",
+    "client:build": "npm --prefix client run build",
+    "client:dev": "npm --prefix client run dev"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.8.1",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "multer": "^1.4.5-lts.1"
+  }
+}
+
