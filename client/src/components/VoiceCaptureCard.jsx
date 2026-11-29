@@ -25,6 +25,7 @@ export default function VoiceCaptureCard({
   const [listening, setListening] = useState(false);
   const recognitionRef = useRef(null);
   const recorderRef = useRef(null);
+  const liveTranscriptRef = useRef('');
   const listeningRef = useRef(false);
   const spaceHoldRef = useRef(false);
   const stoppingRef = useRef(false);
@@ -33,16 +34,54 @@ export default function VoiceCaptureCard({
   const startListening = useCallback(async () => {
     if (listeningRef.current || loading || stoppingRef.current) return;
     onMicNotice('');
+    liveTranscriptRef.current = '';
+    onTranscriptChange('');
     listeningRef.current = true;
     setListening(true);
 
-    // If Cloud STT (e.g. Groq Whisper) is configured, record raw audio until user stops,
-    // then send ONE audio blob to /api/stt -> /api/parse (prevents partial/duplicate commits).
+    // Run Browser SpeechRecognition in preview-only mode so the user sees live
+    // transcription in the input box while speaking (never commits until stop).
+    if (isSpeechRecognitionSupported()) {
+      try {
+        recognitionRef.current = startBrowserRecognition({
+          language,
+          onInterim: (liveText) => {
+            liveTranscriptRef.current = liveText;
+            onTranscriptChange(liveText);
+          },
+          onFinalComplete: (finalText) => {
+            if (!sttKeyConfigured) {
+              listeningRef.current = false;
+              spaceHoldRef.current = false;
+              stoppingRef.current = false;
+              setListening(false);
+              const textToSend = (finalText || liveTranscriptRef.current).trim();
+              if (textToSend) {
+                onTranscriptChange(textToSend);
+                onParse(textToSend, language);
+              } else {
+                onMicNotice('No speech detected. Please try speaking closer to the mic.');
+              }
+            }
+          },
+          onError: (msg) => {
+            if (!sttKeyConfigured) onMicNotice(msg);
+          },
+        });
+      } catch {
+        // Ignore preview recognition errors when Cloud STT is active
+      }
+    }
+
+    // If Cloud STT (e.g. Groq Whisper) is configured, also record raw audio until user stops,
+    // then send ONE audio blob to /api/stt -> /api/parse.
     if (sttKeyConfigured && isMediaRecorderSupported()) {
       try {
         recorderRef.current = await startAudioRecording();
         return;
       } catch (err) {
+        recognitionRef.current?.stop();
+        recognitionRef.current = null;
         listeningRef.current = false;
         spaceHoldRef.current = false;
         setListening(false);
@@ -51,24 +90,12 @@ export default function VoiceCaptureCard({
       }
     }
 
-    // Browser fallback: accumulate full transcript and only parse once user stops.
-    recognitionRef.current = startBrowserRecognition({
-      language,
-      onInterim: (liveText) => {
-        onTranscriptChange(liveText);
-      },
-      onFinalComplete: (finalText) => {
-        listeningRef.current = false;
-        spaceHoldRef.current = false;
-        stoppingRef.current = false;
-        setListening(false);
-        if (finalText) {
-          onTranscriptChange(finalText);
-          onParse(finalText, language);
-        }
-      },
-      onError: (msg) => onMicNotice(msg),
-    });
+    if (!isSpeechRecognitionSupported()) {
+      listeningRef.current = false;
+      spaceHoldRef.current = false;
+      setListening(false);
+      onMicNotice('Browser speech recognition is not supported here. Type your command below.');
+    }
   }, [language, loading, onMicNotice, onParse, onTranscriptChange, sttKeyConfigured]);
 
   const stopListening = useCallback(async () => {
@@ -78,14 +105,28 @@ export default function VoiceCaptureCard({
     spaceHoldRef.current = false;
     setListening(false);
 
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // Ignore stop errors
+      }
+      recognitionRef.current = null;
+    }
+
     if (recorderRef.current) {
       const rec = recorderRef.current;
       recorderRef.current = null;
       try {
         const blob = await rec.stop();
         if (blob && blob.size > 0) {
+          onMicNotice('Transcribing audio with Cloud STT…');
           const file = new File([blob], 'recording.webm', { type: blob.type || 'audio/webm' });
-          await onAudioUpload(file, language);
+          await onAudioUpload(file, language, liveTranscriptRef.current);
+        } else if (liveTranscriptRef.current.trim()) {
+          onParse(liveTranscriptRef.current.trim(), language);
+        } else {
+          onMicNotice('No audio captured. Please try again.');
         }
       } finally {
         stoppingRef.current = false;
@@ -93,13 +134,12 @@ export default function VoiceCaptureCard({
       return;
     }
 
-    if (recognitionRef.current) {
-      recognitionRef.current.stop();
-      recognitionRef.current = null;
-    } else {
-      stoppingRef.current = false;
+    if (!sttKeyConfigured) {
+      // Browser-only mode: onFinalComplete handles parsing once recognition ends
+      return;
     }
-  }, [language, onAudioUpload]);
+    stoppingRef.current = false;
+  }, [language, onAudioUpload, onMicNotice, onParse, sttKeyConfigured]);
 
   const toggleMic = () => {
     if (listeningRef.current) {
@@ -157,7 +197,10 @@ export default function VoiceCaptureCard({
               key={l.code}
               type="button"
               className={`lang-pill ${language === l.code ? 'lang-pill-active' : ''}`}
-              onClick={() => onLanguageChange(l.code)}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onLanguageChange(l.code);
+              }}
             >
               {l.label}
             </button>
@@ -169,7 +212,10 @@ export default function VoiceCaptureCard({
         <button
           type="button"
           className={`mic-btn ${listening ? 'mic-active' : ''}`}
-          onClick={toggleMic}
+          onClick={(e) => {
+            e.currentTarget.blur();
+            toggleMic();
+          }}
           disabled={loading}
         >
           {listening ? <MicOff size={20} /> : <Mic size={20} />}

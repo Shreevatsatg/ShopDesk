@@ -86,20 +86,28 @@ export default function App() {
     }
   };
 
-  const handleAudioUpload = async (file, lang) => {
+  const handleAudioUpload = async (file, lang, fallbackText = '') => {
     setError('');
     setMicNotice('');
     setLoading(true);
     try {
       const res = await uploadAudioForStt(file, lang);
-      if (res.ok && res.transcript) {
+      if (res.ok && res.transcript?.trim()) {
         setTranscript(res.transcript);
         await handleParse(res.transcript, lang);
+      } else if (fallbackText?.trim()) {
+        setTranscript(fallbackText);
+        await handleParse(fallbackText.trim(), lang);
       } else {
-        setMicNotice(res.message || 'STT fallback: use browser mic or sample triggers.');
+        setMicNotice(res.message || 'No speech detected in audio. Please try again.');
       }
     } catch (err) {
-      setMicNotice(err.message);
+      if (fallbackText?.trim()) {
+        setTranscript(fallbackText);
+        await handleParse(fallbackText.trim(), lang);
+      } else {
+        setMicNotice(err.message);
+      }
     } finally {
       setLoading(false);
     }
