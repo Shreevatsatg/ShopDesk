@@ -1,7 +1,17 @@
 import express from 'express';
 import multer from 'multer';
 import { getProviderStatus } from '../config.js';
-import { commitParsedAction, getShopSnapshot, resetDemoData } from '../db.js';
+import {
+  commitParsedAction,
+  deleteCustomer,
+  deleteProduct,
+  deleteTransaction,
+  getShopSnapshot,
+  resetDemoData,
+  updateCustomer,
+  updateProduct,
+  updateTransaction,
+} from '../db.js';
 import { parseShopCommand } from '../parser/index.js';
 import { transcribeAudio } from '../voice/stt.js';
 import { synthesizeSpeech } from '../voice/tts.js';
@@ -81,6 +91,56 @@ router.post('/tts', async (req, res) => {
 router.post('/reset', (_req, res) => {
   const snapshot = resetDemoData();
   res.json({ ok: true, snapshot });
+});
+
+router.patch('/transactions/:id', (req, res) => {
+  try {
+    const result = updateTransaction(Number(req.params.id), req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Failed to update record.' });
+  }
+});
+
+router.delete('/transactions/:id', (req, res) => {
+  try {
+    const result = deleteTransaction(Number(req.params.id));
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Failed to delete record.' });
+  }
+});
+
+router.patch('/customers/:id', (req, res) => {
+  try {
+    res.json(updateCustomer(Number(req.params.id), req.body || {}));
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Failed to update customer.' });
+  }
+});
+
+router.delete('/customers/:id', (req, res) => {
+  try {
+    res.json(deleteCustomer(Number(req.params.id)));
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Failed to delete customer.' });
+  }
+});
+
+router.patch('/products/:id', (req, res) => {
+  try {
+    res.json(updateProduct(Number(req.params.id), req.body || {}));
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Failed to update product.' });
+  }
+});
+
+router.delete('/products/:id', (req, res) => {
+  try {
+    res.json(deleteProduct(Number(req.params.id)));
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Failed to delete product.' });
+  }
 });
 
 export default router;

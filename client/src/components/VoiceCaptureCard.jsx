@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, Upload, Send, Sparkles } from 'lucide-react';
-import { LANGUAGES, SAMPLE_COMMANDS } from '../data/sampleCommands';
+import { Mic, MicOff, Upload, Send } from 'lucide-react';
+import { LANGUAGES } from '../data/sampleCommands';
 import { isSpeechRecognitionSupported, startBrowserRecognition } from '../utils/speech';
 
 export default function VoiceCaptureCard({
@@ -86,12 +86,6 @@ export default function VoiceCaptureCard({
     };
   }, [loading, startListening, stopListening]);
 
-  const handleSampleClick = (sampleText) => {
-    onMicNotice('');
-    onTranscriptChange(sampleText);
-    onParse(sampleText, language);
-  };
-
   const handleFileChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -99,7 +93,6 @@ export default function VoiceCaptureCard({
     e.target.value = '';
   };
 
-  const samples = SAMPLE_COMMANDS[language] || SAMPLE_COMMANDS.en;
   const speechSupported = isSpeechRecognitionSupported();
 
   return (
@@ -155,7 +148,7 @@ export default function VoiceCaptureCard({
 
       {!speechSupported && (
         <p className="notice">
-          Browser SpeechRecognition is unavailable in this browser. Use the sample triggers or type below.
+          Browser SpeechRecognition is unavailable in this browser. Type your command below or upload audio.
         </p>
       )}
       {micNotice && <p className="notice">{micNotice}</p>}
@@ -170,7 +163,7 @@ export default function VoiceCaptureCard({
         <input
           type="text"
           className="transcript-input"
-          placeholder="Speak or type e.g. 'Ramesh ke khate mein 250 rupaye likh do'..."
+          placeholder="Speak or type your shop command..."
           value={transcript}
           onChange={(e) => onTranscriptChange(e.target.value)}
         />
@@ -202,26 +195,6 @@ export default function VoiceCaptureCard({
         </div>
       )}
 
-      <div className="samples-wrap">
-        <div className="samples-label">
-          <Sparkles size={14} />
-          <span>Quick Voice Command Samples:</span>
-        </div>
-        <div className="samples-list">
-          {samples.map((s) => (
-            <button
-              key={s.text}
-              type="button"
-              className="sample-chip"
-              onClick={() => handleSampleClick(s.text)}
-              disabled={loading}
-            >
-              <span className="sample-tag">{s.tag}</span>
-              <span>{s.text}</span>
-            </button>
-          ))}
-        </div>
-      </div>
     </section>
   );
 }

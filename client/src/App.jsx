@@ -1,6 +1,14 @@
 import { useEffect, useState } from 'react';
-import { BarChart3, BookOpen, Mic, Store } from 'lucide-react';
-import { commitAction, fetchStatus, parseCommand, resetDemo, uploadAudioForStt } from './api';
+import { BarChart3, BookOpen, Check, Mic, Pencil, Store, Trash2, X } from 'lucide-react';
+import {
+  commitAction,
+  deleteTransaction,
+  fetchStatus,
+  parseCommand,
+  resetDemo,
+  updateTransaction,
+  uploadAudioForStt,
+} from './api';
 import { speakText } from './utils/speech';
 import ProviderStatusBar from './components/ProviderStatusBar';
 import VoiceCaptureCard from './components/VoiceCaptureCard';
@@ -39,6 +47,8 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [micNotice, setMicNotice] = useState('');
   const [error, setError] = useState('');
+  const [editingId, setEditingId] = useState(null);
+  const [editForm, setEditForm] = useState({ summary: '', customer_name: '', payment_mode: 'cash', total_amount: 0 });
 
   useEffect(() => {
     fetchStatus()
@@ -108,7 +118,40 @@ export default function App() {
       setSnapshot(res.snapshot);
       setLastCommand(null);
       setTranscript('');
+      setEditingId(null);
       setMicNotice('All shop data cleared to a clean slate.');
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const startEdit = (tx) => {
+    setEditingId(tx.id);
+    setEditForm({
+      summary: tx.summary || '',
+      customer_name: tx.customer_name || '',
+      payment_mode: tx.payment_mode || 'cash',
+      total_amount: Number(tx.total_amount || 0),
+    });
+  };
+
+  const handleSaveEdit = async (id) => {
+    setError('');
+    try {
+      const res = await updateTransaction(id, editForm);
+      if (res.snapshot) setSnapshot(res.snapshot);
+      setEditingId(null);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleDeleteRecord = async (id) => {
+    setError('');
+    try {
+      const res = await deleteTransaction(id);
+      if (res.snapshot) setSnapshot(res.snapshot);
+      if (editingId === id) setEditingId(null);
     } catch (err) {
       setError(err.message);
     }
@@ -193,30 +236,106 @@ export default function App() {
                 <ul className="ledger-list">
                   {ledger.map((tx) => {
                     const section = getRecordSection(tx);
+                    const isEditing = editingId === tx.id;
                     return (
                       <li key={tx.id} className="ledger-row">
-                        <div className="record-main">
-                          <div className="record-top">
-                            <span className={`section-badge ${section.cls}`}>{section.label}</span>
-                            <span className="ledger-title">{tx.summary}</span>
-                          </div>
-                          {tx.items?.length > 0 && (
-                            <div className="record-items">
-                              {tx.items.map((it, idx) => (
-                                <span key={`${tx.id}-${idx}`} className="record-item-chip">
-                                  {it.quantity} {it.unit} {it.product_name}
-                                </span>
-                              ))}
+                        {isEditing ? (
+                          <div className="record-edit-form">
+                            <input
+                              type="text"
+                              value={editForm.summary}
+                              onChange={(e) => setEditForm({ ...editForm, summary: e.target.value })}
+                              placeholder="Summary"
+                            />
+                            <input
+                              type="text"
+                              value={editForm.customer_name}
+                              onChange={(e) => setEditForm({ ...editForm, customer_name: e.target.value })}
+                              placeholder="Customer"
+                            />
+                            <select
+                              value={editForm.payment_mode}
+                              onChange={(e) => setEditForm({ ...editForm, payment_mode: e.target.value })}
+                            >
+                              <option value="cash">Cash</option>
+                              <option value="credit">Credit / Udhaar</option>
+                              <option value="upi">UPI</option>
+                              <option value="n/a">N/A</option>
+                            </select>
+                            <input
+                              type="number"
+                              min="0"
+                              value={editForm.total_amount}
+                              onChange={(e) => setEditForm({ ...editForm, total_amount: Number(e.target.value) || 0 })}
+                              placeholder="Amount"
+                            />
+                            <div className="record-actions">
+                              <button
+                                type="button"
+                                className="icon-btn"
+                                onClick={() => handleSaveEdit(tx.id)}
+                                title="Save changes"
+                              >
+                                <Check size={16} />
+                              </button>
+                              <button
+                                type="button"
+                                className="icon-btn"
+                                onClick={() => setEditingId(null)}
+                                title="Cancel edit"
+                              >
+                                <X size={16} />
+                              </button>
                             </div>
-                          )}
-                          <div className="ledger-meta">
-                            <span className={`mode-pill mode-${tx.payment_mode}`}>{tx.payment_mode}</span>
-                            {tx.customer_name && <span>• Customer: {tx.customer_name}</span>}
-                            <span>• {tx.language}</span>
-                            {tx.created_at && <span>• {formatRecordTime(tx.created_at)}</span>}
                           </div>
-                        </div>
-                        {tx.total_amount > 0 && <strong className="amount">₹{tx.total_amount}</strong>}
+                        ) : (
+                          <>
+                            <div className="record-main">
+                              <div className="record-top">
+                                <span className={`section-badge ${section.cls}`}>{section.label}</span>
+                                <span className="ledger-title">{tx.summary}</span>
+                              </div>
+                              {tx.items?.length > 0 && (
+                                <div className="record-items">
+                                  {tx.items.map((it, idx) => (
+                                    <span key={`${tx.id}-${idx}`} className="record-item-chip">
+                                      {it.quantity} {it.unit} {it.product_name}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                              <div className="ledger-meta">
+                                <span className={`mode-pill mode-${tx.payment_mode}`}>{tx.payment_mode}</span>
+                                {tx.customer_name && <span>• Customer: {tx.customer_name}</span>}
+                                <span>• {tx.language}</span>
+                                {tx.created_at && <span>• {formatRecordTime(tx.created_at)}</span>}
+                              </div>
+                            </div>
+                            <div className="record-right">
+                              {tx.total_amount > 0 && <strong className="amount">₹{tx.total_amount}</strong>}
+                              <div className="record-actions">
+                                <button
+                                  type="button"
+                                  className="icon-btn"
+                                  onClick={() => startEdit(tx)}
+                                  title="Edit record"
+                                  aria-label="Edit record"
+                                >
+                                  <Pencil size={15} />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="icon-btn icon-btn-danger"
+                                  onClick={() => handleDeleteRecord(tx.id)}
+                                  title="Delete record"
+                                  aria-label="Delete record"
+                                >
+                                  <Trash2 size={15} />
+                                </button>
+                              </div>
+                            </div>
+                          </>
+                        )}
                       </li>
                     );
                   })}
@@ -226,7 +345,9 @@ export default function App() {
           </div>
         )}
 
-        {activePage === 'khata' && <KhataStockPanel snapshot={snapshot} />}
+        {activePage === 'khata' && (
+          <KhataStockPanel snapshot={snapshot} onSnapshotChange={setSnapshot} onError={setError} />
+        )}
 
         {activePage === 'closing' && (
           <DailyClosingCard

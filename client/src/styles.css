@@ -254,6 +254,64 @@ body {
   color: var(--text);
 }
 
+.record-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.record-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.icon-btn-danger {
+  color: var(--danger);
+}
+
+.record-edit-form {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 0.8fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.record-edit-form input,
+.record-edit-form select {
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  font-size: 0.88rem;
+  background: #faf9f6;
+}
+
+@media (max-width: 760px) {
+  .record-edit-form {
+    grid-template-columns: 1fr;
+  }
+}
+
+.table-input {
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  font-size: 0.85rem;
+  background: #faf9f6;
+}
+
+.table-input-sm {
+  max-width: 68px;
+}
+
+.stock-edit-cell {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
 .card {
   background: var(--surface);
   border: 1px solid var(--border);

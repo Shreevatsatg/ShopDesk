@@ -313,7 +313,7 @@ export function parseWithRules(transcript, language = 'en') {
 
   return {
     intent: 'sale',
-    customerName: customerName || (paymentMode === 'credit' ? 'Ramesh' : 'Walk-in'),
+    customerName: customerName || (paymentMode === 'credit' ? 'Customer' : 'Walk-in'),
     paymentMode,
     items,
     totalAmount,

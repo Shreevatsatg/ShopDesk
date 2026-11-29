@@ -283,3 +283,121 @@ export function commitParsedAction(action) {
   };
 }
 
+export function deleteTransaction(id) {
+  const database = getDb();
+  database.transaction(() => {
+    const tx = database.prepare('SELECT * FROM transactions WHERE id = ?').get(id);
+    if (!tx) throw new Error('Transaction not found');
+    const items = database.prepare('SELECT * FROM transaction_items WHERE transaction_id = ?').all(id);
+
+    if (tx.type === 'sale') {
+      if (tx.payment_mode === 'credit' && tx.customer_name) {
+        upsertCustomerBalance(database, tx.customer_name, -Number(tx.total_amount || 0));
+      }
+      for (const item of items) {
+        const matched = findMatchingProduct(database, item.product_name);
+        if (matched) {
+          database
+            .prepare("UPDATE products SET stock_qty = ?, updated_at = datetime('now') WHERE id = ?")
+            .run(Number(matched.stock_qty) + Number(item.quantity || 0), matched.id);
+        }
+      }
+    } else if (tx.type === 'credit_payment' && tx.customer_name) {
+      upsertCustomerBalance(database, tx.customer_name, Number(tx.total_amount || 0));
+    } else if (tx.type === 'stock_update') {
+      for (const item of items) {
+        const matched = findMatchingProduct(database, item.product_name);
+        if (matched) {
+          const nextStock = Math.max(0, Number(matched.stock_qty) - Number(item.quantity || 0));
+          database
+            .prepare("UPDATE products SET stock_qty = ?, updated_at = datetime('now') WHERE id = ?")
+            .run(nextStock, matched.id);
+        }
+      }
+    }
+
+    database.prepare('DELETE FROM transactions WHERE id = ?').run(id);
+  })();
+
+  return { ok: true, snapshot: getShopSnapshot() };
+}
+
+export function updateTransaction(id, updates = {}) {
+  const database = getDb();
+  database.transaction(() => {
+    const tx = database.prepare('SELECT * FROM transactions WHERE id = ?').get(id);
+    if (!tx) throw new Error('Transaction not found');
+
+    const nextSummary = updates.summary !== undefined ? String(updates.summary).trim() : tx.summary;
+    const nextCustomer = updates.customer_name !== undefined ? String(updates.customer_name).trim() : tx.customer_name;
+    const nextMode = updates.payment_mode !== undefined ? String(updates.payment_mode).trim() : tx.payment_mode;
+    const nextAmount = updates.total_amount !== undefined ? Math.max(0, Number(updates.total_amount) || 0) : Number(tx.total_amount || 0);
+
+    // Reverse old customer balance effect
+    if (tx.type === 'sale' && tx.payment_mode === 'credit' && tx.customer_name) {
+      upsertCustomerBalance(database, tx.customer_name, -Number(tx.total_amount || 0));
+    } else if (tx.type === 'credit_payment' && tx.customer_name) {
+      upsertCustomerBalance(database, tx.customer_name, Number(tx.total_amount || 0));
+    }
+
+    // Apply new customer balance effect
+    if (tx.type === 'sale' && nextMode === 'credit' && nextCustomer) {
+      upsertCustomerBalance(database, nextCustomer, nextAmount);
+    } else if (tx.type === 'credit_payment' && nextCustomer) {
+      upsertCustomerBalance(database, nextCustomer, -nextAmount);
+    }
+
+    database
+      .prepare('UPDATE transactions SET summary = ?, customer_name = ?, payment_mode = ?, total_amount = ? WHERE id = ?')
+      .run(nextSummary || tx.summary, nextCustomer, nextMode, nextAmount, id);
+  })();
+
+  return { ok: true, snapshot: getShopSnapshot() };
+}
+
+export function updateCustomer(id, updates = {}) {
+  const database = getDb();
+  const existing = database.prepare('SELECT * FROM customers WHERE id = ?').get(id);
+  if (!existing) throw new Error('Customer not found');
+
+  const nextName = updates.name !== undefined ? String(updates.name).trim() : existing.name;
+  const nextBalance = updates.balance !== undefined ? Math.max(0, Number(updates.balance) || 0) : existing.balance;
+
+  database
+    .prepare("UPDATE customers SET name = ?, balance = ?, updated_at = datetime('now') WHERE id = ?")
+    .run(nextName || existing.name, nextBalance, id);
+
+  return { ok: true, snapshot: getShopSnapshot() };
+}
+
+export function deleteCustomer(id) {
+  const database = getDb();
+  const info = database.prepare('DELETE FROM customers WHERE id = ?').run(id);
+  if (info.changes === 0) throw new Error('Customer not found');
+  return { ok: true, snapshot: getShopSnapshot() };
+}
+
+export function updateProduct(id, updates = {}) {
+  const database = getDb();
+  const existing = database.prepare('SELECT * FROM products WHERE id = ?').get(id);
+  if (!existing) throw new Error('Product not found');
+
+  const nextName = updates.name !== undefined ? String(updates.name).trim() : existing.name;
+  const nextPrice = updates.price !== undefined ? Math.max(0, Number(updates.price) || 0) : existing.price;
+  const nextQty = updates.stock_qty !== undefined ? Math.max(0, Number(updates.stock_qty) || 0) : existing.stock_qty;
+  const nextUnit = updates.unit !== undefined ? String(updates.unit).trim() : existing.unit;
+
+  database
+    .prepare("UPDATE products SET name = ?, price = ?, stock_qty = ?, unit = ?, updated_at = datetime('now') WHERE id = ?")
+    .run(nextName || existing.name, nextPrice, nextQty, nextUnit || existing.unit, id);
+
+  return { ok: true, snapshot: getShopSnapshot() };
+}
+
+export function deleteProduct(id) {
+  const database = getDb();
+  const info = database.prepare('DELETE FROM products WHERE id = ?').run(id);
+  if (info.changes === 0) throw new Error('Product not found');
+  return { ok: true, snapshot: getShopSnapshot() };
+}
+
