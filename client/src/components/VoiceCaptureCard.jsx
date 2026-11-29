@@ -14,15 +14,19 @@ export default function VoiceCaptureCard({
   loading,
   micNotice,
   onMicNotice,
+  lastCommand,
+  onSpeakReply,
 }) {
   const [listening, setListening] = useState(false);
   const recognitionRef = useRef(null);
-  const capsHoldRef = useRef(false);
+  const listeningRef = useRef(false);
+  const spaceHoldRef = useRef(false);
   const fileInputRef = useRef(null);
 
   const startListening = useCallback(() => {
-    if (listening || loading) return;
+    if (listeningRef.current || loading) return;
     onMicNotice('');
+    listeningRef.current = true;
     setListening(true);
     recognitionRef.current = startBrowserRecognition({
       language,
@@ -32,20 +36,22 @@ export default function VoiceCaptureCard({
       },
       onError: (msg) => onMicNotice(msg),
       onEnd: () => {
-        capsHoldRef.current = false;
+        listeningRef.current = false;
+        spaceHoldRef.current = false;
         setListening(false);
       },
     });
-  }, [language, listening, loading, onMicNotice, onParse, onTranscriptChange]);
+  }, [language, loading, onMicNotice, onParse, onTranscriptChange]);
 
   const stopListening = useCallback(() => {
     recognitionRef.current?.stop();
-    capsHoldRef.current = false;
+    listeningRef.current = false;
+    spaceHoldRef.current = false;
     setListening(false);
   }, []);
 
   const toggleMic = () => {
-    if (listening) {
+    if (listeningRef.current) {
       stopListening();
     } else {
       startListening();
@@ -54,19 +60,19 @@ export default function VoiceCaptureCard({
 
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key !== 'CapsLock' || e.repeat) return;
+      if (e.code !== 'Space' || e.repeat) return;
       const tag = document.activeElement?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
       e.preventDefault();
-      if (!listening && !loading) {
-        capsHoldRef.current = true;
+      if (!listeningRef.current && !loading) {
+        spaceHoldRef.current = true;
         startListening();
       }
     };
 
     const handleKeyUp = (e) => {
-      if (e.key !== 'CapsLock') return;
-      if (capsHoldRef.current) {
+      if (e.code !== 'Space') return;
+      if (spaceHoldRef.current) {
         e.preventDefault();
         stopListening();
       }
@@ -78,7 +84,7 @@ export default function VoiceCaptureCard({
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, [listening, loading, startListening, stopListening]);
+  }, [loading, startListening, stopListening]);
 
   const handleSampleClick = (sampleText) => {
     onMicNotice('');
@@ -98,23 +104,23 @@ export default function VoiceCaptureCard({
 
   return (
     <section className="card voice-card">
-      <div className="card-header">
-        <div>
-          <h2>Speak or Test a Shop Command</h2>
-          <p className="muted">Supports English, Hinglish, हिंदी, and ಕನ್ನಡ</p>
+      <div className="voice-header-centered">
+        <h2>Speak or Test a Shop Command</h2>
+        <p className="muted">Voice-first billing, udhaar &amp; stock in English, Hinglish, हिंदी, and ಕನ್ನಡ</p>
+        <div className="lang-row">
+          <select
+            className="lang-select"
+            value={language}
+            onChange={(e) => onLanguageChange(e.target.value)}
+            aria-label="Select Language"
+          >
+            {LANGUAGES.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.label}
+              </option>
+            ))}
+          </select>
         </div>
-        <select
-          className="lang-select"
-          value={language}
-          onChange={(e) => onLanguageChange(e.target.value)}
-          aria-label="Select Language"
-        >
-          {LANGUAGES.map((l) => (
-            <option key={l.code} value={l.code}>
-              {l.label}
-            </option>
-          ))}
-        </select>
       </div>
 
       <div className="voice-controls">
@@ -125,7 +131,7 @@ export default function VoiceCaptureCard({
           disabled={loading}
         >
           {listening ? <MicOff size={20} /> : <Mic size={20} />}
-          <span>{listening ? 'Listening… Release CapsLock or Tap to Stop' : 'Tap to Speak (or Hold CapsLock)'}</span>
+          <span>{listening ? 'Listening… Release Spacebar or Tap to Stop' : 'Tap to Speak (or Hold Spacebar)'}</span>
         </button>
 
         <button
@@ -170,9 +176,31 @@ export default function VoiceCaptureCard({
         />
         <button type="submit" className="primary-btn" disabled={loading || !transcript.trim()}>
           <Send size={16} />
-          <span>{loading ? 'Parsing…' : 'Parse'}</span>
+          <span>{loading ? 'Processing…' : 'Send'}</span>
         </button>
       </form>
+
+      {lastCommand && (
+        <div className="last-command-box">
+          <div className="last-command-text">
+            <span className="last-command-label">Last Command:</span>
+            <span className="last-command-quote">&ldquo;{lastCommand.transcript}&rdquo;</span>
+            {lastCommand.replyText && (
+              <div className="last-command-reply">{lastCommand.replyText}</div>
+            )}
+          </div>
+          {lastCommand.replyText && (
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => onSpeakReply?.(lastCommand.replyText, lastCommand.language)}
+              title="Replay spoken confirmation"
+            >
+              🔊
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="samples-wrap">
         <div className="samples-label">

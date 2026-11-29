@@ -4,9 +4,30 @@ import { commitAction, fetchStatus, parseCommand, resetDemo, uploadAudioForStt }
 import { speakText } from './utils/speech';
 import ProviderStatusBar from './components/ProviderStatusBar';
 import VoiceCaptureCard from './components/VoiceCaptureCard';
-import ParsedPreviewCard from './components/ParsedPreviewCard';
 import KhataStockPanel from './components/KhataStockPanel';
 import DailyClosingCard from './components/DailyClosingCard';
+
+function getRecordSection(tx) {
+  if (tx.type === 'stock_update') return { label: 'Stock', cls: 'section-stock' };
+  if (tx.type === 'credit_payment' || tx.payment_mode === 'credit') {
+    return { label: 'Udhaar', cls: 'section-udhaar' };
+  }
+  return { label: 'Ledger', cls: 'section-ledger' };
+}
+
+function formatRecordTime(ts) {
+  if (!ts) return '';
+  const iso = ts.includes('T') ? ts : `${ts.replace(' ', 'T')}Z`;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return ts;
+  return date.toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
 
 export default function App() {
   const [activePage, setActivePage] = useState('voice');
@@ -14,9 +35,8 @@ export default function App() {
   const [snapshot, setSnapshot] = useState(null);
   const [language, setLanguage] = useState('hinglish');
   const [transcript, setTranscript] = useState('');
-  const [parsed, setParsed] = useState(null);
+  const [lastCommand, setLastCommand] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [committing, setCommitting] = useState(false);
   const [micNotice, setMicNotice] = useState('');
   const [error, setError] = useState('');
 
@@ -36,10 +56,19 @@ export default function App() {
     setLoading(true);
     try {
       const result = await parseCommand(text, lang);
-      setParsed(result);
-      if (result.intent === 'daily_closing' || result.intent === 'stock_check') {
-        speakText(result.replyText, lang, preferCloudTts);
+      setLastCommand({
+        transcript: text,
+        replyText: result.replyText,
+        language: result.language || lang,
+      });
+
+      if (result.intent !== 'daily_closing' && result.intent !== 'stock_check') {
+        const committed = await commitAction(result);
+        if (committed.snapshot) setSnapshot(committed.snapshot);
       }
+
+      speakText(result.replyText, lang, preferCloudTts);
+      setTranscript('');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -66,24 +95,6 @@ export default function App() {
     }
   };
 
-  const handleCommit = async () => {
-    if (!parsed) return;
-    setCommitting(true);
-    setError('');
-    try {
-      const res = await commitAction(parsed);
-      if (res.snapshot) setSnapshot(res.snapshot);
-      speakText(parsed.replyText, parsed.language || language, preferCloudTts);
-      setParsed(null);
-      setTranscript('');
-      setMicNotice('Saved! Check Shop Khata & Stock or Daily Closing Summary.');
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setCommitting(false);
-    }
-  };
-
   const handleSpeakClosing = () => {
     const c = snapshot?.closing;
     if (!c) return;
@@ -95,7 +106,7 @@ export default function App() {
     try {
       const res = await resetDemo();
       setSnapshot(res.snapshot);
-      setParsed(null);
+      setLastCommand(null);
       setTranscript('');
       setMicNotice('All shop data cleared to a clean slate.');
     } catch (err) {
@@ -103,7 +114,8 @@ export default function App() {
     }
   };
 
-  const txCount = snapshot?.ledger?.length || 0;
+  const ledger = snapshot?.ledger || [];
+  const txCount = ledger.length;
 
   return (
     <div className="app-shell">
@@ -127,7 +139,7 @@ export default function App() {
           onClick={() => setActivePage('voice')}
         >
           <Mic size={18} />
-          <span>1. Voice & Preview</span>
+          <span>1. Voice Desk</span>
         </button>
         <button
           type="button"
@@ -151,7 +163,7 @@ export default function App() {
 
       <main className="page-content">
         {activePage === 'voice' && (
-          <div className="voice-page-grid">
+          <div className="voice-page-stack">
             <VoiceCaptureCard
               language={language}
               onLanguageChange={setLanguage}
@@ -163,15 +175,54 @@ export default function App() {
               loading={loading}
               micNotice={micNotice}
               onMicNotice={setMicNotice}
+              lastCommand={lastCommand}
+              onSpeakReply={(text, lang) => speakText(text, lang, preferCloudTts)}
             />
-            <ParsedPreviewCard
-              parsed={parsed}
-              onChange={setParsed}
-              onCommit={handleCommit}
-              onDiscard={() => setParsed(null)}
-              onSpeak={(text, lang) => speakText(text, lang, preferCloudTts)}
-              committing={committing}
-            />
+
+            <section className="card records-card">
+              <div className="card-header">
+                <div>
+                  <h2>Recent Shop Records ({txCount})</h2>
+                  <p className="muted">Latest entries at the top across Ledger, Udhaar &amp; Stock</p>
+                </div>
+              </div>
+
+              {ledger.length === 0 ? (
+                <p className="muted">No records yet. Speak a command or tap a sample above to add your first entry.</p>
+              ) : (
+                <ul className="ledger-list">
+                  {ledger.map((tx) => {
+                    const section = getRecordSection(tx);
+                    return (
+                      <li key={tx.id} className="ledger-row">
+                        <div className="record-main">
+                          <div className="record-top">
+                            <span className={`section-badge ${section.cls}`}>{section.label}</span>
+                            <span className="ledger-title">{tx.summary}</span>
+                          </div>
+                          {tx.items?.length > 0 && (
+                            <div className="record-items">
+                              {tx.items.map((it, idx) => (
+                                <span key={`${tx.id}-${idx}`} className="record-item-chip">
+                                  {it.quantity} {it.unit} {it.product_name}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          <div className="ledger-meta">
+                            <span className={`mode-pill mode-${tx.payment_mode}`}>{tx.payment_mode}</span>
+                            {tx.customer_name && <span>• Customer: {tx.customer_name}</span>}
+                            <span>• {tx.language}</span>
+                            {tx.created_at && <span>• {formatRecordTime(tx.created_at)}</span>}
+                          </div>
+                        </div>
+                        {tx.total_amount > 0 && <strong className="amount">₹{tx.total_amount}</strong>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
           </div>
         )}
 
