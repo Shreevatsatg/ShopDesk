@@ -9,30 +9,99 @@ export function isSpeechRecognitionSupported() {
   return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
 }
 
-export function startBrowserRecognition({ language, onResult, onError, onEnd }) {
+export function isMediaRecorderSupported() {
+  return Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+}
+
+export async function startAudioRecording() {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  const chunks = [];
+  const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+    ? 'audio/webm;codecs=opus'
+    : MediaRecorder.isTypeSupported('audio/webm')
+      ? 'audio/webm'
+      : '';
+
+  const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+  recorder.ondataavailable = (e) => {
+    if (e.data && e.data.size > 0) chunks.push(e.data);
+  };
+
+  recorder.start(250);
+
+  return {
+    stop: () =>
+      new Promise((resolve) => {
+        recorder.onstop = () => {
+          stream.getTracks().forEach((t) => t.stop());
+          const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+          resolve(blob);
+        };
+        if (recorder.state !== 'inactive') {
+          recorder.stop();
+        } else {
+          stream.getTracks().forEach((t) => t.stop());
+          resolve(new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }));
+        }
+      }),
+    cancel: () => {
+      if (recorder.state !== 'inactive') recorder.stop();
+      stream.getTracks().forEach((t) => t.stop());
+    },
+  };
+}
+
+export function startBrowserRecognition({ language, onInterim, onFinalComplete, onError }) {
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRec) {
-    onError?.('Browser speech recognition is not supported here. Try Chrome/Edge or use sample commands.');
-    onEnd?.();
+    onError?.('Browser speech recognition is not supported here. Try Chrome/Edge or type below.');
+    onFinalComplete?.('');
     return null;
   }
 
   const recognition = new SpeechRec();
   recognition.lang = SPEECH_LANG_MAP[language] || 'en-IN';
-  recognition.interimResults = false;
+  recognition.continuous = true;
+  recognition.interimResults = true;
   recognition.maxAlternatives = 1;
 
+  let finalText = '';
+  let latestText = '';
+  let completed = false;
+
+  const finishOnce = () => {
+    if (completed) return;
+    completed = true;
+    const output = (finalText || latestText).trim();
+    onFinalComplete?.(output);
+  };
+
   recognition.onresult = (event) => {
-    const transcript = event.results?.[0]?.[0]?.transcript || '';
-    if (transcript) onResult?.(transcript);
+    let interim = '';
+    let accumulatedFinal = '';
+    for (let i = 0; i < event.results.length; i += 1) {
+      const res = event.results[i];
+      const text = res[0]?.transcript || '';
+      if (res.isFinal) {
+        accumulatedFinal += `${text} `;
+      } else {
+        interim += `${text} `;
+      }
+    }
+    finalText = accumulatedFinal.trim();
+    latestText = `${finalText} ${interim}`.trim();
+    onInterim?.(latestText);
   };
 
   recognition.onerror = (event) => {
-    onError?.(`Mic error: ${event.error}. You can still type or click a sample command.`);
+    if (event.error !== 'aborted' && event.error !== 'no-speech') {
+      onError?.(`Mic error: ${event.error}. You can still type your command.`);
+    }
+    finishOnce();
   };
 
   recognition.onend = () => {
-    onEnd?.();
+    finishOnce();
   };
 
   recognition.start();
@@ -71,4 +140,3 @@ export async function speakText(text, language = 'en', preferCloud = false) {
   utterance.rate = 1.0;
   window.speechSynthesis.speak(utterance);
 }
-

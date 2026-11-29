@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, Upload, Send } from 'lucide-react';
 import { LANGUAGES } from '../data/sampleCommands';
-import { isSpeechRecognitionSupported, startBrowserRecognition } from '../utils/speech';
+import {
+  isMediaRecorderSupported,
+  isSpeechRecognitionSupported,
+  startAudioRecording,
+  startBrowserRecognition,
+} from '../utils/speech';
 
 export default function VoiceCaptureCard({
   language,
@@ -19,36 +24,82 @@ export default function VoiceCaptureCard({
 }) {
   const [listening, setListening] = useState(false);
   const recognitionRef = useRef(null);
+  const recorderRef = useRef(null);
   const listeningRef = useRef(false);
   const spaceHoldRef = useRef(false);
+  const stoppingRef = useRef(false);
   const fileInputRef = useRef(null);
 
-  const startListening = useCallback(() => {
-    if (listeningRef.current || loading) return;
+  const startListening = useCallback(async () => {
+    if (listeningRef.current || loading || stoppingRef.current) return;
     onMicNotice('');
     listeningRef.current = true;
     setListening(true);
-    recognitionRef.current = startBrowserRecognition({
-      language,
-      onResult: (text) => {
-        onTranscriptChange(text);
-        onParse(text, language);
-      },
-      onError: (msg) => onMicNotice(msg),
-      onEnd: () => {
+
+    // If Cloud STT (e.g. Groq Whisper) is configured, record raw audio until user stops,
+    // then send ONE audio blob to /api/stt -> /api/parse (prevents partial/duplicate commits).
+    if (sttKeyConfigured && isMediaRecorderSupported()) {
+      try {
+        recorderRef.current = await startAudioRecording();
+        return;
+      } catch (err) {
         listeningRef.current = false;
         spaceHoldRef.current = false;
         setListening(false);
-      },
-    });
-  }, [language, loading, onMicNotice, onParse, onTranscriptChange]);
+        onMicNotice(`Mic permission error: ${err.message}`);
+        return;
+      }
+    }
 
-  const stopListening = useCallback(() => {
-    recognitionRef.current?.stop();
+    // Browser fallback: accumulate full transcript and only parse once user stops.
+    recognitionRef.current = startBrowserRecognition({
+      language,
+      onInterim: (liveText) => {
+        onTranscriptChange(liveText);
+      },
+      onFinalComplete: (finalText) => {
+        listeningRef.current = false;
+        spaceHoldRef.current = false;
+        stoppingRef.current = false;
+        setListening(false);
+        if (finalText) {
+          onTranscriptChange(finalText);
+          onParse(finalText, language);
+        }
+      },
+      onError: (msg) => onMicNotice(msg),
+    });
+  }, [language, loading, onMicNotice, onParse, onTranscriptChange, sttKeyConfigured]);
+
+  const stopListening = useCallback(async () => {
+    if (!listeningRef.current || stoppingRef.current) return;
+    stoppingRef.current = true;
     listeningRef.current = false;
     spaceHoldRef.current = false;
     setListening(false);
-  }, []);
+
+    if (recorderRef.current) {
+      const rec = recorderRef.current;
+      recorderRef.current = null;
+      try {
+        const blob = await rec.stop();
+        if (blob && blob.size > 0) {
+          const file = new File([blob], 'recording.webm', { type: blob.type || 'audio/webm' });
+          await onAudioUpload(file, language);
+        }
+      } finally {
+        stoppingRef.current = false;
+      }
+      return;
+    }
+
+    if (recognitionRef.current) {
+      recognitionRef.current.stop();
+      recognitionRef.current = null;
+    } else {
+      stoppingRef.current = false;
+    }
+  }, [language, onAudioUpload]);
 
   const toggleMic = () => {
     if (listeningRef.current) {
