@@ -309,8 +309,9 @@ export function parseWithRules(transcript, requestedLanguage = 'en') {
   }
 
   const isCredit = CREDIT_KEYWORDS.some((kw) => lower.includes(kw));
-  const isUpi = lower.includes('upi') || lower.includes('gpay') || lower.includes('phonepe');
-  const paymentMode = isCredit ? 'credit' : isUpi ? 'upi' : 'cash';
+  const isUpi = ['upi', 'gpay', 'google pay', 'phonepe', 'paytm', 'online', 'bhim', 'qr'].some((k) => lower.includes(k));
+  const isCard = ['card', 'debit', 'swipe'].some((k) => lower.includes(k));
+  const paymentMode = isCredit ? 'credit' : isUpi ? 'upi' : isCard ? 'card' : 'cash';
 
   const itemSummary = items.length
     ? `${items.map((i) => `${i.quantity} ${i.unit} ${i.name}`).join(', ')} — `

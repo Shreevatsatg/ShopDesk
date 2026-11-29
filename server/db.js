@@ -92,7 +92,7 @@ export function getDailyClosing() {
   const todayStats = database
     .prepare(`
       SELECT
-        COALESCE(SUM(CASE WHEN type = 'sale' AND payment_mode IN ('cash', 'upi') THEN total_amount ELSE 0 END), 0) AS cash_sales,
+        COALESCE(SUM(CASE WHEN type = 'sale' AND payment_mode IN ('cash', 'upi', 'card') THEN total_amount ELSE 0 END), 0) AS cash_sales,
         COALESCE(SUM(CASE WHEN type = 'sale' AND payment_mode = 'credit' THEN total_amount ELSE 0 END), 0) AS credit_given,
         COALESCE(SUM(CASE WHEN type = 'credit_payment' THEN total_amount ELSE 0 END), 0) AS credit_collected,
         COUNT(*) AS tx_count
@@ -214,8 +214,8 @@ export function commitParsedAction(action) {
         computedTotal = resolvedItems.reduce((sum, i) => sum + (i.lineAmount || 0), 0);
       }
 
-      if (paymentMode === 'credit' && customerName) {
-        upsertCustomerBalance(database, customerName, computedTotal);
+      if (paymentMode === 'credit') {
+        upsertCustomerBalance(database, customerName || 'Customer', computedTotal);
       }
     } else if (intent === 'credit_payment') {
       if (customerName && computedTotal > 0) {
