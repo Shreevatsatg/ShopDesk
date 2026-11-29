@@ -42,7 +42,7 @@ export default function KhataStockPanel({ snapshot }) {
       {tab === 'ledger' && (
         <div className="list-scroll">
           {ledger.length === 0 ? (
-            <p className="muted">No transactions yet.</p>
+            <p className="muted">No transactions yet. Speak or test a command on Page 1 to record a sale or udhaar.</p>
           ) : (
             <ul className="ledger-list">
               {ledger.map((tx) => (
@@ -65,56 +65,64 @@ export default function KhataStockPanel({ snapshot }) {
 
       {tab === 'khata' && (
         <div className="list-scroll">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Customer</th>
-                <th>Pending Udhaar</th>
-              </tr>
-            </thead>
-            <tbody>
-              {customers.map((c) => (
-                <tr key={c.id}>
-                  <td>{c.name}</td>
-                  <td>
-                    <span className={c.balance > 0 ? 'due-text' : 'settled-text'}>
-                      ₹{c.balance}
-                    </span>
-                  </td>
+          {customers.length === 0 ? (
+            <p className="muted">No customer udhaar entries yet.</p>
+          ) : (
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Customer</th>
+                  <th>Pending Udhaar</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {customers.map((c) => (
+                  <tr key={c.id}>
+                    <td>{c.name}</td>
+                    <td>
+                      <span className={c.balance > 0 ? 'due-text' : 'settled-text'}>
+                        ₹{c.balance}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       )}
 
       {tab === 'stock' && (
         <div className="list-scroll">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Item</th>
-                <th>Rate</th>
-                <th>Stock</th>
-              </tr>
-            </thead>
-            <tbody>
-              {products.map((p) => {
-                const isLow = p.stock_qty <= p.low_stock_threshold;
-                return (
-                  <tr key={p.id} className={isLow ? 'low-stock-row' : ''}>
-                    <td>
-                      {p.name} {isLow && <span className="low-badge">LOW</span>}
-                    </td>
-                    <td>₹{p.price}/{p.unit}</td>
-                    <td>
-                      {p.stock_qty} {p.unit}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          {products.length === 0 ? (
+            <p className="muted">No stock items yet. Speak e.g. &quot;Add 10 kg Atta to stock&quot; to add inventory.</p>
+          ) : (
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>Rate</th>
+                  <th>Stock</th>
+                </tr>
+              </thead>
+              <tbody>
+                {products.map((p) => {
+                  const isLow = p.stock_qty <= p.low_stock_threshold;
+                  return (
+                    <tr key={p.id} className={isLow ? 'low-stock-row' : ''}>
+                      <td>
+                        {p.name} {isLow && <span className="low-badge">LOW</span>}
+                      </td>
+                      <td>₹{p.price}/{p.unit}</td>
+                      <td>
+                        {p.stock_qty} {p.unit}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
         </div>
       )}
     </section>

@@ -15,9 +15,9 @@ export default function DailyClosingCard({ closing, onSpeakClosing, onReset }) {
             <Volume2 size={16} />
             <span>Speak Summary</span>
           </button>
-          <button type="button" className="ghost-btn" onClick={onReset} title="Reset demo database">
+          <button type="button" className="ghost-btn" onClick={onReset} title="Clear all shop data">
             <RotateCcw size={15} />
-            <span>Reset Demo</span>
+            <span>Clear All Data</span>
           </button>
         </div>
       </div>

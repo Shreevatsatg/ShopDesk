@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Store } from 'lucide-react';
+import { BarChart3, BookOpen, Mic, Store } from 'lucide-react';
 import { commitAction, fetchStatus, parseCommand, resetDemo, uploadAudioForStt } from './api';
 import { speakText } from './utils/speech';
 import ProviderStatusBar from './components/ProviderStatusBar';
@@ -9,6 +9,7 @@ import KhataStockPanel from './components/KhataStockPanel';
 import DailyClosingCard from './components/DailyClosingCard';
 
 export default function App() {
+  const [activePage, setActivePage] = useState('voice');
   const [providers, setProviders] = useState(null);
   const [snapshot, setSnapshot] = useState(null);
   const [language, setLanguage] = useState('hinglish');
@@ -75,6 +76,7 @@ export default function App() {
       speakText(parsed.replyText, parsed.language || language, preferCloudTts);
       setParsed(null);
       setTranscript('');
+      setMicNotice('Saved! Check Shop Khata & Stock or Daily Closing Summary.');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -95,11 +97,13 @@ export default function App() {
       setSnapshot(res.snapshot);
       setParsed(null);
       setTranscript('');
-      setMicNotice('Demo data reset to initial kirana state.');
+      setMicNotice('All shop data cleared to a clean slate.');
     } catch (err) {
       setError(err.message);
     }
   };
+
+  const txCount = snapshot?.ledger?.length || 0;
 
   return (
     <div className="app-shell">
@@ -116,42 +120,71 @@ export default function App() {
         <ProviderStatusBar providers={providers} />
       </header>
 
+      <nav className="page-nav" aria-label="ShopDesk Pages">
+        <button
+          type="button"
+          className={`page-nav-btn ${activePage === 'voice' ? 'page-nav-active' : ''}`}
+          onClick={() => setActivePage('voice')}
+        >
+          <Mic size={18} />
+          <span>1. Voice & Preview</span>
+        </button>
+        <button
+          type="button"
+          className={`page-nav-btn ${activePage === 'khata' ? 'page-nav-active' : ''}`}
+          onClick={() => setActivePage('khata')}
+        >
+          <BookOpen size={18} />
+          <span>2. Shop Khata & Stock ({txCount})</span>
+        </button>
+        <button
+          type="button"
+          className={`page-nav-btn ${activePage === 'closing' ? 'page-nav-active' : ''}`}
+          onClick={() => setActivePage('closing')}
+        >
+          <BarChart3 size={18} />
+          <span>3. Daily Closing Summary</span>
+        </button>
+      </nav>
+
       {error && <div className="error-banner">{error}</div>}
 
-      <main className="main-grid">
-        <div className="col-left">
-          <VoiceCaptureCard
-            language={language}
-            onLanguageChange={setLanguage}
-            transcript={transcript}
-            onTranscriptChange={setTranscript}
-            onParse={handleParse}
-            onAudioUpload={handleAudioUpload}
-            sttKeyConfigured={Boolean(providers?.stt?.keyConfigured)}
-            loading={loading}
-            micNotice={micNotice}
-            onMicNotice={setMicNotice}
-          />
-          <ParsedPreviewCard
-            parsed={parsed}
-            onChange={setParsed}
-            onCommit={handleCommit}
-            onDiscard={() => setParsed(null)}
-            onSpeak={(text, lang) => speakText(text, lang, preferCloudTts)}
-            committing={committing}
-          />
-        </div>
+      <main className="page-content">
+        {activePage === 'voice' && (
+          <div className="voice-page-grid">
+            <VoiceCaptureCard
+              language={language}
+              onLanguageChange={setLanguage}
+              transcript={transcript}
+              onTranscriptChange={setTranscript}
+              onParse={handleParse}
+              onAudioUpload={handleAudioUpload}
+              sttKeyConfigured={Boolean(providers?.stt?.keyConfigured)}
+              loading={loading}
+              micNotice={micNotice}
+              onMicNotice={setMicNotice}
+            />
+            <ParsedPreviewCard
+              parsed={parsed}
+              onChange={setParsed}
+              onCommit={handleCommit}
+              onDiscard={() => setParsed(null)}
+              onSpeak={(text, lang) => speakText(text, lang, preferCloudTts)}
+              committing={committing}
+            />
+          </div>
+        )}
 
-        <div className="col-right">
+        {activePage === 'khata' && <KhataStockPanel snapshot={snapshot} />}
+
+        {activePage === 'closing' && (
           <DailyClosingCard
             closing={snapshot?.closing}
             onSpeakClosing={handleSpeakClosing}
             onReset={handleReset}
           />
-          <KhataStockPanel snapshot={snapshot} />
-        </div>
+        )}
       </main>
     </div>
   );
 }
-

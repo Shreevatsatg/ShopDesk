@@ -44,12 +44,29 @@ function detectUnit(token) {
   return null;
 }
 
+const KNOWN_ITEM_DICTIONARY = [
+  { id: 'dict-rice', name: 'Rice', aliases: 'chawal,चावल,akki,ಅಕ್ಕಿ,sona masoori', unit: 'kg', price: 60 },
+  { id: 'dict-sugar', name: 'Sugar', aliases: 'cheeni,shakkar,चीनी,शक्कर,sakkare,ಸಕ್ಕರೆ', unit: 'kg', price: 45 },
+  { id: 'dict-milk', name: 'Milk', aliases: 'doodh,दूध,haalu,ಹಾಲು,nandini', unit: 'litre', price: 54 },
+  { id: 'dict-dal', name: 'Toor Dal', aliases: 'dal,daal,दाल,तूर दाल,togari bele,ಬೇಳೆ,ತೊಗರಿ ಬೇಳೆ', unit: 'kg', price: 140 },
+  { id: 'dict-oil', name: 'Cooking Oil', aliases: 'oil,tel,तेल,enne,ಎಣ್ಣೆ,sunflower oil', unit: 'litre', price: 155 },
+  { id: 'dict-atta', name: 'Atta', aliases: 'wheat flour,aata,आटा,godhi hittu,ಗೋಧಿ ಹಿಟ್ಟು', unit: 'kg', price: 42 },
+  { id: 'dict-tea', name: 'Tea Powder', aliases: 'chai,chai patti,चाय,चाय पत्ती,chaha pudi,ಚಹಾ ಪುಡಿ,tea', unit: 'pack', price: 110 },
+  { id: 'dict-salt', name: 'Salt', aliases: 'namak,नमक,uppu,ಉಪ್ಪು', unit: 'pack', price: 22 },
+];
+
 function extractItems(text, products) {
   const lower = text.toLowerCase();
   const found = [];
-  const usedProductIds = new Set();
+  const usedNames = new Set();
+  const catalog = [...products];
+  for (const d of KNOWN_ITEM_DICTIONARY) {
+    if (!catalog.some((p) => p.name.toLowerCase() === d.name.toLowerCase())) {
+      catalog.push(d);
+    }
+  }
 
-  for (const product of products) {
+  for (const product of catalog) {
     const terms = [
       product.name.toLowerCase(),
       ...product.aliases
@@ -61,7 +78,7 @@ function extractItems(text, products) {
     for (const term of terms) {
       const idx = lower.indexOf(term);
       if (idx === -1) continue;
-      if (usedProductIds.has(product.id)) break;
+      if (usedNames.has(product.name.toLowerCase())) break;
 
       // Look immediately before the term for "<qty> <optional unit>"
       const before = lower.slice(Math.max(0, idx - 24), idx).trim();
@@ -75,7 +92,7 @@ function extractItems(text, products) {
         if (parsedUnit) unit = parsedUnit;
       }
 
-      usedProductIds.add(product.id);
+      usedNames.add(product.name.toLowerCase());
       found.push({
         productId: product.id,
         name: product.name,

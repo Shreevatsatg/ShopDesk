@@ -56,67 +56,7 @@ export function getDb() {
     );
   `);
 
-  seedIfEmpty();
   return db;
-}
-
-const SEED_PRODUCTS = [
-  { name: 'Rice', aliases: 'chawal,चावल,akki,ಅಕ್ಕಿ,sona masoori', unit: 'kg', price: 60, stock_qty: 25, low_stock_threshold: 8 },
-  { name: 'Sugar', aliases: 'cheeni,shakkar,चीनी,शक्कर,sakkare,ಸಕ್ಕರೆ', unit: 'kg', price: 45, stock_qty: 14, low_stock_threshold: 5 },
-  { name: 'Milk', aliases: 'doodh,दूध,haalu,ಹಾಲು,nandini', unit: 'litre', price: 54, stock_qty: 6, low_stock_threshold: 8 },
-  { name: 'Toor Dal', aliases: 'dal,daal,दाल,तूर दाल,togari bele,ಬೇಳೆ,ತೊಗರಿ ಬೇಳೆ', unit: 'kg', price: 140, stock_qty: 10, low_stock_threshold: 4 },
-  { name: 'Cooking Oil', aliases: 'oil,tel,तेल,enne,ಎಣ್ಣೆ,sunflower oil', unit: 'litre', price: 155, stock_qty: 4, low_stock_threshold: 5 },
-  { name: 'Atta', aliases: 'wheat flour,aata,आटा,godhi hittu,ಗೋಧಿ ಹಿಟ್ಟು', unit: 'kg', price: 42, stock_qty: 18, low_stock_threshold: 6 },
-  { name: 'Tea Powder', aliases: 'chai,chai patti,चाय,चाय पत्ती,chaha pudi,ಚಹಾ ಪುಡಿ,tea', unit: 'pack', price: 110, stock_qty: 12, low_stock_threshold: 4 },
-  { name: 'Salt', aliases: 'namak,नमक,uppu,ಉಪ್ಪು', unit: 'pack', price: 22, stock_qty: 20, low_stock_threshold: 5 },
-];
-
-const SEED_CUSTOMERS = [
-  { name: 'Ramesh', balance: 350 },
-  { name: 'Suresh', balance: 180 },
-  { name: 'Lakshmi', balance: 0 },
-];
-
-function seedIfEmpty() {
-  const count = db.prepare('SELECT COUNT(*) AS cnt FROM products').get().cnt;
-  if (count > 0) return;
-
-  const insertProduct = db.prepare(`
-    INSERT INTO products (name, aliases, unit, price, stock_qty, low_stock_threshold)
-    VALUES (@name, @aliases, @unit, @price, @stock_qty, @low_stock_threshold)
-  `);
-  const insertCustomer = db.prepare(`
-    INSERT INTO customers (name, balance) VALUES (@name, @balance)
-  `);
-  const insertTx = db.prepare(`
-    INSERT INTO transactions (type, customer_name, payment_mode, total_amount, summary, raw_transcript, language)
-    VALUES (@type, @customer_name, @payment_mode, @total_amount, @summary, @raw_transcript, @language)
-  `);
-
-  const runSeed = db.transaction(() => {
-    for (const p of SEED_PRODUCTS) insertProduct.run(p);
-    for (const c of SEED_CUSTOMERS) insertCustomer.run(c);
-    insertTx.run({
-      type: 'sale',
-      customer_name: 'Walk-in',
-      payment_mode: 'cash',
-      total_amount: 165,
-      summary: 'Sold 2 kg Rice, 1 kg Sugar (Cash ₹165)',
-      raw_transcript: '2 kg rice and 1 kg sugar cash 165',
-      language: 'en',
-    });
-    insertTx.run({
-      type: 'sale',
-      customer_name: 'Ramesh',
-      payment_mode: 'credit',
-      total_amount: 140,
-      summary: 'Added ₹140 udhaar to Ramesh (1 kg Toor Dal)',
-      raw_transcript: 'Ramesh ke khate mein 1 kilo dal 140 likh do',
-      language: 'hinglish',
-    });
-  });
-
-  runSeed();
 }
 
 export function resetDemoData() {
@@ -124,7 +64,6 @@ export function resetDemoData() {
   database.transaction(() => {
     database.exec('DELETE FROM transaction_items; DELETE FROM transactions; DELETE FROM customers; DELETE FROM products;');
   })();
-  seedIfEmpty();
   return getShopSnapshot();
 }
 
