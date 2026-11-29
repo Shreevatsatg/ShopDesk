@@ -15,6 +15,11 @@ export async function parseWithLlm(transcript, language = 'en') {
   const products = getProducts().map((p) => `${p.name} (${p.unit}, ₹${p.price})`).join('; ');
   const customers = getCustomers().map((c) => c.name).join(', ');
 
+  const replyInstruction =
+    language === 'auto'
+      ? 'short spoken confirmation in the same language as the user input'
+      : `short spoken confirmation in language=${language}`;
+
   const systemPrompt = `You are ShopDesk, a voice assistant for Indian kirana shops.
 Parse the shopkeeper's spoken command (English, Hindi, Hinglish, or Kannada) into strict JSON:
 {
@@ -24,7 +29,7 @@ Parse the shopkeeper's spoken command (English, Hindi, Hinglish, or Kannada) int
   "items": [{"name": "string", "quantity": number, "unit": "string", "amount": number}],
   "totalAmount": number,
   "summary": "short English ledger summary",
-  "replyText": "short spoken confirmation in language=${language}"
+  "replyText": "${replyInstruction}"
 }
 Available products: ${products}
 Known customers: ${customers}

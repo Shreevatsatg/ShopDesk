@@ -55,6 +55,9 @@ export default function App() {
       .then((data) => {
         setProviders(data.providers);
         setSnapshot(data.snapshot);
+        if (data.providers?.stt?.keyConfigured) {
+          setLanguage('auto');
+        }
       })
       .catch((err) => setError(err.message));
   }, []);

@@ -219,8 +219,17 @@ function formatReply(language, key, data) {
   return `Recorded ₹${data.totalAmount} ${data.paymentMode} sale.`;
 }
 
-export function parseWithRules(transcript, language = 'en') {
+function detectLanguage(text, requested) {
+  if (requested && requested !== 'auto') return requested;
+  if (/[\u0C80-\u0CFF]/.test(text)) return 'kn';
+  if (/[\u0900-\u097F]/.test(text)) return 'hi';
+  if (/\b(khate|udhaar|chawal|doodh|rupaye|hisaab|jama|likh|daalo|batao)\b/i.test(text)) return 'hinglish';
+  return 'en';
+}
+
+export function parseWithRules(transcript, requestedLanguage = 'en') {
   const clean = normalizeText(transcript);
+  const language = detectLanguage(clean, requestedLanguage);
   const lower = clean.toLowerCase();
   const products = getProducts();
   const customers = getCustomers();

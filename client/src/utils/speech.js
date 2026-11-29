@@ -1,9 +1,16 @@
 const SPEECH_LANG_MAP = {
+  auto: 'en-IN',
   en: 'en-IN',
   hinglish: 'hi-IN',
   hi: 'hi-IN',
   kn: 'kn-IN',
 };
+
+function detectSpeechLangFromText(text) {
+  if (/[\u0C80-\u0CFF]/.test(text)) return 'kn-IN';
+  if (/[\u0900-\u097F]/.test(text)) return 'hi-IN';
+  return 'en-IN';
+}
 
 export function isSpeechRecognitionSupported() {
   return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
@@ -132,7 +139,7 @@ export async function speakText(text, language = 'en', preferCloud = false) {
   if (!('speechSynthesis' in window)) return;
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
-  const targetLang = SPEECH_LANG_MAP[language] || 'en-IN';
+  const targetLang = language === 'auto' ? detectSpeechLangFromText(text) : (SPEECH_LANG_MAP[language] || 'en-IN');
   utterance.lang = targetLang;
   const voices = window.speechSynthesis.getVoices();
   const match = voices.find((v) => v.lang.toLowerCase().startsWith(targetLang.split('-')[0]));

@@ -1,6 +1,7 @@
 import { config, resolveSttProvider } from '../config.js';
 
 const LANG_MAP = {
+  auto: 'unknown',
   en: 'en-IN',
   hinglish: 'hi-IN',
   hi: 'hi-IN',
