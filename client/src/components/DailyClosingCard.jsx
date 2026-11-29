@@ -7,7 +7,7 @@ export default function DailyClosingCard({ closing, onSpeakClosing, onReset }) {
     <section className="card closing-card">
       <div className="card-header">
         <div>
-          <h2>4. Daily Closing Summary</h2>
+          <h2>Daily Closing Summary</h2>
           <p className="muted">Today ({closing.date}) • {closing.transactionCount} entries</p>
         </div>
         <div className="closing-header-actions">

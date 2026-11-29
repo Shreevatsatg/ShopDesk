@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, Upload, Send, Sparkles } from 'lucide-react';
 import { LANGUAGES, SAMPLE_COMMANDS } from '../data/sampleCommands';
 import { isSpeechRecognitionSupported, startBrowserRecognition } from '../utils/speech';
@@ -17,15 +17,11 @@ export default function VoiceCaptureCard({
 }) {
   const [listening, setListening] = useState(false);
   const recognitionRef = useRef(null);
+  const capsHoldRef = useRef(false);
   const fileInputRef = useRef(null);
 
-  const toggleMic = () => {
-    if (listening) {
-      recognitionRef.current?.stop();
-      setListening(false);
-      return;
-    }
-
+  const startListening = useCallback(() => {
+    if (listening || loading) return;
     onMicNotice('');
     setListening(true);
     recognitionRef.current = startBrowserRecognition({
@@ -35,9 +31,54 @@ export default function VoiceCaptureCard({
         onParse(text, language);
       },
       onError: (msg) => onMicNotice(msg),
-      onEnd: () => setListening(false),
+      onEnd: () => {
+        capsHoldRef.current = false;
+        setListening(false);
+      },
     });
+  }, [language, listening, loading, onMicNotice, onParse, onTranscriptChange]);
+
+  const stopListening = useCallback(() => {
+    recognitionRef.current?.stop();
+    capsHoldRef.current = false;
+    setListening(false);
+  }, []);
+
+  const toggleMic = () => {
+    if (listening) {
+      stopListening();
+    } else {
+      startListening();
+    }
   };
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key !== 'CapsLock' || e.repeat) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      e.preventDefault();
+      if (!listening && !loading) {
+        capsHoldRef.current = true;
+        startListening();
+      }
+    };
+
+    const handleKeyUp = (e) => {
+      if (e.key !== 'CapsLock') return;
+      if (capsHoldRef.current) {
+        e.preventDefault();
+        stopListening();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+    };
+  }, [listening, loading, startListening, stopListening]);
 
   const handleSampleClick = (sampleText) => {
     onMicNotice('');
@@ -59,7 +100,7 @@ export default function VoiceCaptureCard({
     <section className="card voice-card">
       <div className="card-header">
         <div>
-          <h2>1. Speak or Test a Shop Command</h2>
+          <h2>Speak or Test a Shop Command</h2>
           <p className="muted">Supports English, Hinglish, हिंदी, and ಕನ್ನಡ</p>
         </div>
         <select
@@ -84,7 +125,7 @@ export default function VoiceCaptureCard({
           disabled={loading}
         >
           {listening ? <MicOff size={20} /> : <Mic size={20} />}
-          <span>{listening ? 'Listening… Tap to Stop' : 'Tap to Speak'}</span>
+          <span>{listening ? 'Listening… Release CapsLock or Tap to Stop' : 'Tap to Speak (or Hold CapsLock)'}</span>
         </button>
 
         <button

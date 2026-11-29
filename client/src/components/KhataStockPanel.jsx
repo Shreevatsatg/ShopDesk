@@ -1,6 +1,20 @@
 import { useState } from 'react';
 import { BookOpen, Package, Users } from 'lucide-react';
 
+function formatDateTime(ts) {
+  if (!ts) return '';
+  const iso = ts.includes('T') ? ts : `${ts.replace(' ', 'T')}Z`;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return ts;
+  return date.toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 export default function KhataStockPanel({ snapshot }) {
   const [tab, setTab] = useState('ledger');
   const ledger = snapshot?.ledger || [];
@@ -10,7 +24,7 @@ export default function KhataStockPanel({ snapshot }) {
   return (
     <section className="card khata-card">
       <div className="card-header">
-        <h2>3. Shop Khata & Stock</h2>
+        <h2>Shop Khata & Stock</h2>
         <div className="tabs" role="tablist">
           <button
             type="button"
@@ -53,6 +67,7 @@ export default function KhataStockPanel({ snapshot }) {
                       <span className={`mode-pill mode-${tx.payment_mode}`}>{tx.payment_mode}</span>
                       {tx.customer_name && <span>• {tx.customer_name}</span>}
                       <span>• {tx.language}</span>
+                      {tx.created_at && <span>• {formatDateTime(tx.created_at)}</span>}
                     </div>
                   </div>
                   {tx.total_amount > 0 && <strong className="amount">₹{tx.total_amount}</strong>}
